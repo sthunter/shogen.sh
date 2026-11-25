@@ -3,17 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="dark light">
   <title>Shogen</title>
   <meta name="description" content="Shogen is a local-first TUI and CLI that manages AI plan implementations and task completions.">
   <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
 </head>
 <body>
-  <main>
-    <h1>Shogen</h1>
-    <p class="lead">A local-first TUI and CLI that manages AI plan implementations and task completions.</p>
-    <p>Coming soon. Shogen is in early development.</p>
-    <p><a href="https://github.com/sthunter/shogen.sh">GitHub</a></p>
+  <main class="page">
+    <section class="frame" aria-labelledby="title">
+      <h2 class="frame-title" id="title">shogen</h2>
+
+      <div class="frame-body">
+        <h1 class="prompt">Shogen</h1>
+        <p class="lead">A local-first TUI and CLI that manages AI plan implementations and task completions.</p>
+
+        <dl class="facts">
+          <dt>store</dt>
+          <dd>One SQLite file in <code>~/.shogen/</code></dd>
+          <dt>network</dt>
+          <dd>Shogen opens no network connections itself</dd>
+          <dt>repo</dt>
+          <dd>Writes into a repo only through an explicit <code>export</code></dd>
+          <dt>agents</dt>
+          <dd>Claude Code and OpenCode, through the <code>shogen</code> CLI</dd>
+        </dl>
+      </div>
+
+      <footer class="statusbar">
+        <span>Coming soon. Early development.</span>
+        <a href="https://github.com/sthunter/shogen.sh">GitHub</a>
+      </footer>
+    </section>
   </main>
 </body>
 </html>

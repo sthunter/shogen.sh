@@ -43,6 +43,7 @@ This site is built with **raw HTML, JavaScript, and CSS** only.
 - No CSS preprocessors or utility frameworks (Sass, Tailwind, etc.)
 - No npm dependencies required to run or deploy the site
 - The page must work with JavaScript disabled
+- Vanilla JS is fine as progressive enhancement: content and layout never depend on it, and each script is small, dependency-free, and does one job (e.g. `theme.js`)
 - No analytics, trackers, CDN scripts, external fonts or third-party requests
 - Respect `prefers-color-scheme` and `prefers-reduced-motion`
 - Use modern, widely supported browser features (ES modules, CSS variables, grid/flexbox)
@@ -74,6 +75,10 @@ This repository is **public and open source**. Assume everything committed, incl
 | `docs` | Documentation only |
 | `chore` | Tooling, config, repo maintenance |
 
+### Before committing
+
+Leave changes uncommitted until the maintainer has reviewed them. Agents commit, push and open PRs only when explicitly asked.
+
 ### Commit messages
 
 [Conventional Commits](https://www.conventionalcommits.org/): `<type>: <summary>`
@@ -90,6 +95,26 @@ This repository is **public and open source**. Assume everything committed, incl
 - Title follows the commit format; squash-merge so `main` stays linear and readable
 - Description says what changed and why, with screenshots for visual changes
 - Keep PRs small and focused
+
+## Styling
+
+Direction: a terminal, with restraint. Think high-end AI lab TUI: monospace, one accent, square-ish geometry, a few small flourishes (notched frame titles, a cursor, a status bar). No gradients, glows, shadows or emoji.
+
+`style.css` has three layers, and each only references the one above it:
+
+1. **Primitive tokens** are raw values (`--ink-900`, `--space-4`). Only semantic tokens reference them.
+2. **Semantic tokens** are roles (`--bg`, `--fg`, `--accent`, `--border`). Theming happens here, and only here.
+3. **Components** use semantic and scale tokens. Never hard-code a color, size or duration, and never use a primitive color directly.
+
+Rules:
+
+- One accent color, used sparingly. Status colors (`--ok`) carry meaning, not decoration.
+- Dark is the default; light follows `prefers-color-scheme`. Both must meet WCAG AA contrast.
+- System monospace only (`--font-mono`). No webfonts.
+- Spacing comes from the `--space-*` scale; sizes from `--text-*`.
+- Motion is rare and purposeful (the cursor blink). Always honor `prefers-reduced-motion`.
+- The default accent is amber. `?accent=periwinkle` switches to the backup accent via `theme.js`, which overrides semantic tokens only. The page must look correct without the script.
+- Flourishes should read as terminal chrome, not decoration. If it doesn't look like something a TUI would draw, cut it.
 
 ## Conventions
 
