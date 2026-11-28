@@ -108,6 +108,7 @@ Direction: a terminal, with restraint. Think high-end AI lab TUI: monospace, one
 
 Rules:
 
+- The pulse wave (`.pulse`) is the one sanctioned gradient and the one multi-color element: a white, cyan, purple, blue wave that travels around a border, drawn in `--pulse-1..4`. It is a design primitive meant to carry over to the TUI. Use it on frames, not on text or fills, and still no glows or shadows. To reuse the gradient elsewhere, use `var(--pulse-ramp)` inside any `linear-gradient`, `conic-gradient` or `radial-gradient`; the TUI should mirror the same four colors. `pulse.js` is optional and only evens out its speed; the CSS alone must still look right.
 - One accent color, used sparingly. Status colors (`--ok`) carry meaning, not decoration.
 - Dark is the default; light follows `prefers-color-scheme`. Both must meet WCAG AA contrast.
 - System monospace only (`--font-mono`). No webfonts.
