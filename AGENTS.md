@@ -114,7 +114,7 @@ Rules:
 - System monospace only (`--font-mono`). No webfonts.
 - Spacing comes from the `--space-*` scale; sizes from `--text-*`.
 - Motion is rare and purposeful (the cursor blink). Always honor `prefers-reduced-motion`.
-- The default accent is amber. `?accent=periwinkle` switches to the backup accent via `theme.js`, which overrides semantic tokens only. The page must look correct without the script.
+- The default accent is periwinkle. `?accent=amber` switches to the backup accent via `theme.js`, which overrides semantic tokens only. The page must look correct without the script.
 - Flourishes should read as terminal chrome, not decoration. If it doesn't look like something a TUI would draw, cut it.
 
 ## Conventions

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark light">
-  <title>Shogen</title>
-  <meta name="description" content="Shogen is a local-first TUI and CLI that manages AI plan implementations and task completions.">
+  <title>Shogen — Deterministic plan execution for coding agents</title>
+  <meta name="description" content="Shogen is a local-first Rust TUI and CLI for deterministic plan execution across coding agents—one session at a time, or in parallel across scope-isolated worktrees.">
   <link rel="stylesheet" href="style.css">
   <script src="theme.js"></script>
   <script src="pulse.js" defer></script>
@@ -13,12 +13,14 @@
 </head>
 <body>
   <main class="page">
-    <section class="frame pulse" aria-labelledby="title">
-      <h2 class="frame-title" id="title">shogen</h2>
+    <header class="frame pulse" aria-labelledby="title">
+      <span class="frame-title" aria-hidden="true">shogen</span>
 
       <div class="frame-body">
-        <h1 class="prompt">Shogen</h1>
-        <p class="lead">A local-first TUI and CLI that manages AI plan implementations and task completions.</p>
+        <h1 class="prompt" id="title">Shogen</h1>
+        <p class="lead">Deterministic plan execution for coding agents.</p>
+        <p class="prose">A local-first TUI and CLI, written in Rust, that runs your plan's dependency graph across fresh agent sessions—stepping one item at a time, or dispatching disjoint branches in parallel across isolated git worktrees.</p>
+        <p class="prose">Import a plan and Shogen drives the execution loop: scoped context slices, handoffs, declared verification commands, code review and remediation, folder-scope conflict checks, and a recorded decision log so any run can be audited afterward.</p>
 
         <dl class="facts">
           <dt>store</dt>
@@ -26,17 +28,136 @@
           <dt>network</dt>
           <dd>Shogen opens no network connections itself</dd>
           <dt>repo</dt>
-          <dd>Writes into a repo only through an explicit <code>export</code></dd>
-          <dt>agents</dt>
+          <dd>External worktrees; writes into a repo only via explicit <code>export</code></dd>
+          <dt>harnesses</dt>
           <dd>Claude Code and OpenCode, through the <code>shogen</code> CLI</dd>
         </dl>
       </div>
 
-      <footer class="statusbar">
-        <span>Coming soon. Early development.</span>
+      <div class="statusbar">
+        <span>In active development · not yet released</span>
         <a href="https://github.com/sthunter/shogen.sh">GitHub</a>
-      </footer>
+      </div>
+    </header>
+
+    <section class="frame" aria-labelledby="why">
+      <h2 class="frame-title" id="why">why</h2>
+
+      <div class="frame-body">
+        <p class="prose">Even a single multi-step plan degrades over a long session: context fills up, repo <code>PLAN.md</code> and <code>NOTES.md</code> files drift out of date, and review findings get copy-pasted across fresh windows. Scaling to parallel sessions adds a second layer of friction—worktree wrappers and TUI viewers leave you deciding what can start next and sorting out collisions, while LLM orchestrators burn tokens tracking graph state and often take a worker's word that checks passed.</p>
+        <p class="prose">Shogen moves plan state, verification, and dispatch into one deterministic local store. A sequential plan run one session at a time and several plans running concurrently use the same model. Strong models plan and review; lighter models execute from small, unambiguous slices—so saving tokens and reducing errors are the same goal.</p>
+      </div>
     </section>
+
+    <section class="frame" aria-labelledby="lifecycle">
+      <h2 class="frame-title" id="lifecycle">how a run works</h2>
+
+      <div class="frame-body">
+        <ol class="steps">
+          <li>
+            <h3>Driven from the plan</h3>
+            <p>A plan file declares items, dependencies, folder scopes, checks, and verification commands. <code>shogen plan import</code> preflights the graph and diffs revisions without overwriting started work, so the plan and store cannot drift apart.</p>
+          </li>
+          <li>
+            <h3>Scope-aware worktree isolation</h3>
+            <p>Any script can spawn a git worktree. Shogen tracks each plan and package's declared folder globs—running disjoint workstreams concurrently across plans while keeping overlapping scopes apart before they can collide.</p>
+          </li>
+          <li>
+            <h3>Scoped stateless handoffs</h3>
+            <p>Each session starts from <code>shogen prompt &lt;id&gt;</code> with only the slice its package requires, then commits and records a handoff—finished or partway—so the next session picks up without re-asking.</p>
+          </li>
+          <li>
+            <h3>Evidence, not narrative</h3>
+            <p>Shogen never takes an agent's word that work is verified. It runs declared verification commands itself and records the output against the commit. Automated or manual code review catches blocking findings and routes remediation back through the loop with zero copy-paste.</p>
+          </li>
+          <li>
+            <h3>Explainable runs and one-page approval</h3>
+            <p>Every dispatch, deferral, pause, and override is logged with its reasons so <code>shogen why</code> can answer what ran, when, and why something sat idle. <code>shogen plan report</code> compares agent handoffs against recorded verification on one page for sign-off or revision.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="frame" aria-labelledby="modes">
+      <h2 class="frame-title" id="modes">three ways to run</h2>
+
+      <div class="frame-body">
+        <p class="prose">Controlled by one <code>auto</code> toggle per plan and checkpoints placed by the operator.</p>
+
+        <dl class="modes">
+          <div class="mode">
+            <dt>One at a time</dt>
+            <dd class="mode-meta"><code>auto: off</code></dd>
+            <dd>Step a single ready item headless, or launch an interactive session in your terminal to drive it directly.</dd>
+          </div>
+          <div class="mode">
+            <dt>Staged</dt>
+            <dd class="mode-meta"><code>auto: on</code> · with checkpoints</dd>
+            <dd>Pauses after chosen items or waves with a stage report and a pinned test worktree so you can live-test, then resume in one action.</dd>
+          </div>
+          <div class="mode">
+            <dt>Autonomous</dt>
+            <dd class="mode-meta"><code>auto: on</code> · no checkpoints</dd>
+            <dd>Runs the plan to completion across ready items, then waits for end-of-plan approval from <code>shogen plan report</code>.</dd>
+          </div>
+        </dl>
+
+        <p class="note">Only the operator creates gates. Agents never stall silently waiting for input—they record their assumption and keep moving. Every computed state has an explicit operator override with a recorded reason.</p>
+      </div>
+    </section>
+
+    <section class="frame" aria-labelledby="boundaries">
+      <h2 class="frame-title" id="boundaries">boundaries</h2>
+
+      <div class="frame-body">
+        <dl class="facts">
+          <dt>no llm runner</dt>
+          <dd>Dispatch is a pure function of the store, config, and clock. External LLM orchestrators can drive the same CLI, but Shogen never hosts one.</dd>
+          <dt>no repo trace</dt>
+          <dd>Git writes happen only in worktrees and branches Shogen created—never your checkout, default branch, rebase, force-push, or automatic PR.</dd>
+          <dt>no hooks</dt>
+          <dd>Installs no git or harness hooks, sets no permission-bypass defaults, and opens no network connections itself.</dd>
+          <dt>single operator</dt>
+          <dd>Local-only by design: no team sync, no web UI, no local server, and no built-in chat. Conversations stay in your harness.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section class="frame" aria-labelledby="status">
+      <h2 class="frame-title" id="status">build status</h2>
+
+      <div class="frame-body">
+        <p class="prose">Shogen is being built in stages, with each stage tested on real projects before moving on.</p>
+
+        <ol class="stages">
+          <li>
+            <span class="stage-label">Stage 0</span>
+            <span class="badge badge-done">done</span>
+            <span class="stage-desc">Plan format, slice structure, handoff template, and state transition protocol.</span>
+          </li>
+          <li>
+            <span class="stage-label">Stage 1</span>
+            <span class="badge badge-active">building</span>
+            <span class="stage-desc">SQLite store and CLI: plan import and re-import, derived state, scoped prompts, handoffs, verification checks, code review packages, and <code>shogen plan report</code>.</span>
+          </li>
+          <li>
+            <span class="stage-label">Stage 2</span>
+            <span class="badge">next</span>
+            <span class="stage-desc">Deterministic runner (<code>shogen run --once</code>, <code>--watch</code>, <code>--dry</code>, <code>why</code>), parallel worktrees and scope isolation, checkpoints, launchers for both harnesses, and the TUI overview and monitor.</span>
+          </li>
+          <li>
+            <span class="stage-label">Stage 3</span>
+            <span class="badge">later</span>
+            <span class="stage-desc">Interactive TUI board for intervention, triage, and assignment without dropping to the CLI.</span>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <footer class="colophon">
+      <span>shogen.sh</span>
+      <a href="https://github.com/sthunter/shogen.sh">site source</a>
+    </footer>
   </main>
 </body>
 </html>
