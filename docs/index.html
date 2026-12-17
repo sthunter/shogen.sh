@@ -1,0 +1,725 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Documentation — Shogen</title>
+  <meta name="description" content="Shogen documentation: installation, sandbox access, harness plugin setup, raw CLI lifecycle, CLI reference, data model, plan format, storage, and machine contract.">
+  <link rel="stylesheet" href="../style.css?v=2">
+  <script src="../theme.js"></script>
+  <script src="../analytics.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="shell">
+    <header class="topbar">
+      <a class="brand" href="../">shogen</a>
+      <nav class="topnav" aria-label="Primary">
+        <a href="../">overview</a>
+        <a href="./" aria-current="page">docs</a>
+        <a href="https://github.com/sthunter/shogen">github</a>
+      </nav>
+    </header>
+
+    <div class="docs-layout">
+      <aside class="docs-nav" aria-label="Documentation sections">
+        <p class="docs-nav-title">On this page</p>
+        <ol>
+          <li><a href="#install">Install &amp; Sandbox</a></li>
+          <li><a href="#authoring">Authoring a Plan</a></li>
+          <li><a href="#plugin">Harness Plugin</a></li>
+          <li><a href="#lifecycle">Raw CLI Lifecycle</a></li>
+          <li><a href="#cli-reference">CLI Reference</a></li>
+          <li><a href="#data-model">Data Model &amp; Checks</a></li>
+          <li><a href="#plan-format">Plan Format</a></li>
+          <li><a href="#storage">Storage &amp; Config</a></li>
+          <li><a href="#machine-contract">Machine Contract</a></li>
+          <li><a href="#guarantees">Guarantees</a></li>
+        </ol>
+      </aside>
+
+      <main id="main" class="docs-content">
+        <header class="docs-header">
+          <h1 class="prompt">Documentation</h1>
+          <p class="lead">Setup, harness plugin, CLI reference, plan schema, and machine contract for Shogen.</p>
+        </header>
+
+        <section class="doc-section" id="install" aria-labelledby="h-install">
+          <h2 id="h-install">Install</h2>
+          <p class="prose">Requires Rust 1.85+ (<code>edition = "2024"</code>).</p>
+
+          <h3>From crates.io</h3>
+          <pre class="code"><code>cargo install shogen</code></pre>
+
+          <h3>From a local checkout</h3>
+          <pre class="code"><code>git clone https://github.com/sthunter/shogen.git
+cd shogen
+cargo install --path . --locked</code></pre>
+
+          <p class="prose">Ensure <code>~/.cargo/bin</code> is on your <code>PATH</code>, then verify:</p>
+          <pre class="code"><code>shogen --version</code></pre>
+
+          <p class="prose">Attach a repository (or plain directory) with zero files written into it:</p>
+          <pre class="code"><code>cd /path/to/your/repo
+shogen init</code></pre>
+
+          <h3 id="sandbox">Sandbox access (<code>~/.shogen</code> only)</h3>
+          <p class="prose">Sandboxed agents block writes outside the active repository by default. Grant read/write access <strong>only</strong> to <code>~/.shogen</code> (never your whole home directory)—or point <code>SHOGEN_HOME</code> at any dedicated directory your sandbox policy allows:</p>
+          <pre class="code"><code>claude --add-dir ~/.shogen   # or /add-dir ~/.shogen, or permissions.additionalDirectories in ~/.claude/settings.json
+agy --add-dir ~/.shogen      # Antigravity CLI
+codex --add-dir ~/.shogen    # Codex CLI</code></pre>
+        </section>
+
+        <section class="doc-section" id="authoring" aria-labelledby="h-authoring">
+          <h2 id="h-authoring">Authoring a Plan</h2>
+          <p class="prose"><code>shogen plan format</code> prints the structure, keys, and example that <code>shogen plan import</code> accepts. Have your agent read it to draft a new plan or convert an existing Markdown spec:</p>
+          <ul class="doc-list">
+            <li><strong>With the plugin:</strong> run <code>sgn draft &lt;goal&gt;</code> (or pass an existing plan to convert). The agent reads <code>shogen plan format</code>, drafts the file, and validates it with dry-run <code>shogen plan import &lt;file&gt;</code>.</li>
+            <li><strong>Without the plugin:</strong> tell your agent: <em>"Run <code>shogen plan format</code>, draft or convert this plan, and validate it with <code>shogen plan import &lt;file&gt;</code> until it passes."</em></li>
+          </ul>
+          <p class="prose">Review the wave preflight, then import and activate it:</p>
+          <pre class="code"><code>shogen plan import --apply &lt;file&gt;</code></pre>
+          <p class="prose">Once applied, the plan lives in <code>~/.shogen/store.db</code>—keep the source Markdown in git or delete it. To revise an active plan later, export it with <code>shogen plan export &lt;PLAN-n&gt;</code>, edit with <code>base: &lt;version&gt;</code> and <code>new-&lt;n&gt;</code> IDs, preview the diff with <code>shogen plan import &lt;file&gt;</code>, and <code>--apply</code>.</p>
+        </section>
+
+        <section class="doc-section" id="plugin" aria-labelledby="h-plugin">
+          <h2 id="h-plugin">Day-to-Day Workflow (Harness Plugin)</h2>
+          <p class="prose">Most day-to-day work runs through the portable <a href="https://github.com/sthunter/shogen/tree/main/plugins/shogen">harness plugin</a> in <code>plugins/shogen/</code>, using short <code>sgn</code> triggers from inside your coding harness while Shogen tracks state underneath:</p>
+          <pre class="code"><code># 1. Draft or revise a plan (dry-run validated with `shogen plan import`)
+sgn draft
+
+# 2. Operator imports and activates the plan in one step
+shogen plan import --apply /tmp/shogen-plans/auth-refresh.md
+
+# 3. Execute one ready task serially, or fan out an independent wave in parallel
+sgn start              # or: sgn start T-5 / sgn dispatch
+
+# 4. Run a cold, read-only review (optionally in another harness or model)
+sgn review T-5
+
+# 5. Merge the reviewed branch onto target with --no-ff and mark T-5 done
+sgn merge T-5
+
+# 6. Tidy standalone backlog items into one short pull-forward / cancel list
+sgn refine</code></pre>
+
+          <p class="prose">At any point, <code>shogen status</code> gives one deterministic view across every harness and worktree:</p>
+          <pre class="code"><code>$ shogen status
+Project: my-app
+Upcoming 2 · Ready 2 · In progress 1 · Blocked 0 · Checking 0 · Check failed 0 · Accepted 4 · Backlog 3
+Needs you:
+  OP-1  Cutover — deploy migration  (operator item ready)
+In progress:
+  T-5  Add token refresh  (claude-code-sonnet, claimed 18m ago, last event 3m ago)
+Next:
+  T-6  Wire refresh middleware</code></pre>
+
+          <h3>Included skills, reviewer agent, and rule</h3>
+          <div class="table-wrap">
+            <table class="ref-table ref-table-wide">
+              <thead>
+                <tr>
+                  <th scope="col">Trigger</th>
+                  <th scope="col">Component</th>
+                  <th scope="col">What it does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="col-nowrap"><code>sgn draft</code></td>
+                  <td class="col-nowrap"><code>skills/shogen-draft</code></td>
+                  <td>Draft or revise a plan using <code>shogen plan format</code> and dry-run <code>shogen plan import</code> (never runs <code>--apply</code>).</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>sgn start [T-&lt;n&gt;]</code></td>
+                  <td class="col-nowrap"><code>skills/shogen-start</code></td>
+                  <td>Run preflight checks, branch from the merge target, claim, execute from <code>shogen prompt</code>, verify, and commit with a structured handoff.</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>sgn dispatch</code></td>
+                  <td class="col-nowrap"><code>skills/shogen-dispatch</code></td>
+                  <td>Dispatch a parallel batch of independent ready tasks to isolated worker subagents and cold reviewers while keeping orchestrator context thin.</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>sgn review [T-&lt;n&gt;]</code></td>
+                  <td><code>skills/shogen-review</code> + <code>shogen-reviewer</code> agent</td>
+                  <td>Launch a fresh, read-only reviewer subagent against <code>shogen show &lt;id&gt;</code> and the git diff, recording structured findings via <code>shogen note</code>.</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>sgn merge [T-&lt;n&gt;]</code></td>
+                  <td class="col-nowrap"><code>skills/shogen-merge</code></td>
+                  <td>Merge a reviewed task branch onto its merge target with <code>--no-ff</code>, delete the branch, mark done if needed, and report <code>shogen status</code> + <code>shogen next</code>.</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>sgn refine</code></td>
+                  <td class="col-nowrap"><code>skills/shogen-refine</code></td>
+                  <td>Backfill <code>--type</code>/<code>--from</code>, tighten vague backlog items, and end on a short pull-forward / cancel decision list.</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><em>(always on)</em></td>
+                  <td class="col-nowrap"><code>rules/AGENTS.md</code></td>
+                  <td>Global rule: check <code>shogen status</code>, settle routine choices with <code>assumption</code> notes, park side ideas in the backlog, and never run operator verbs unasked.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Installing the harness plugin</h3>
+          <p class="prose">All methods below install in <strong>user scope</strong> so every Shogen-tracked project gets the workflow with zero repo clutter.</p>
+
+          <h4>Claude Code (skills + reviewer agent)</h4>
+          <p class="prose">Install directly from GitHub with no clone required (defaults to <code>--scope user</code>):</p>
+          <pre class="code"><code>/plugin install shogen --marketplace sthunter/shogen</code></pre>
+          <p class="prose"><em>On older Claude Code releases, run <code>/plugin marketplace add sthunter/shogen</code> followed by <code>/plugin install shogen@shogen</code>—or run the same commands via <code>claude plugin</code> in your shell.</em></p>
+
+          <h4>Codex, OpenCode, Cursor, Antigravity (skills), and other Agent Skills harnesses</h4>
+          <p class="prose">Install all six skills into user scope directly from GitHub via the <a href="https://skills.sh">Agent Skills</a> CLI (<code>-g</code> installs globally):</p>
+          <pre class="code"><code>npx skills add sthunter/shogen -g</code></pre>
+
+          <h4>Antigravity (full bundle: skills + reviewer agent + global rule)</h4>
+          <p class="prose">For skills only, <code>npx skills add sthunter/shogen -g</code> above works with no clone. To install the full Antigravity plugin bundle (<code>skills/</code>, <code>agents/shogen-reviewer.md</code>, and always-on <code>rules/AGENTS.md</code> as one user-scope unit), clone the repo and install the <code>plugins/shogen</code> subfolder:</p>
+          <pre class="code"><code>git clone https://github.com/sthunter/shogen.git
+agy plugin install ./shogen/plugins/shogen</code></pre>
+          <p class="prose"><em>Alternatively, symlink <code>plugins/shogen</code> into <code>~/.gemini/config/plugins/shogen</code>.</em></p>
+
+          <h4>Global instruction hook (recommended outside Antigravity)</h4>
+          <p class="prose">Add this one-line hook to your global instructions file (<code>~/.claude/CLAUDE.md</code>, <code>~/.codex/AGENTS.md</code>, or <code>~/.config/opencode/AGENTS.md</code>) so every session automatically checks for a Shogen project without bloating base prompts:</p>
+          <pre class="code"><code>Run `shogen status` first. If it reports no shogen project for this directory, ignore shogen.</code></pre>
+          <p class="prose"><em>Or ask your coding agent to append that line—or the fuller <a href="https://github.com/sthunter/shogen/blob/main/plugins/shogen/rules/AGENTS.md"><code>plugins/shogen/rules/AGENTS.md</code></a> covering planning assumptions, backlog capture, and operator-verb guardrails—to your global instructions file.</em></p>
+
+          <h4>Manual / offline install (from a local clone)</h4>
+          <p class="prose">From inside a clone of the repository, symlink (or <code>cp -R</code>) the skill folders into your harness's global skills directory:</p>
+          <pre class="code"><code>SKILLS_DIR=~/.codex/skills  # or ~/.claude/skills, ~/.config/opencode/skills, ~/.agents/skills
+mkdir -p "$SKILLS_DIR"
+for s in shogen-draft shogen-start shogen-dispatch shogen-review shogen-merge shogen-refine; do
+  ln -s "$(pwd)/plugins/shogen/skills/$s" "$SKILLS_DIR/$s"
+done</code></pre>
+          <ul class="doc-list">
+            <li><strong>Reviewer subagent:</strong> Claude Code uses <code>plugins/shogen/claude/agents/shogen-reviewer.md</code> (<code>~/.claude/agents/shogen-reviewer.md</code>); Antigravity uses <code>plugins/shogen/agents/shogen-reviewer.md</code>.</li>
+            <li><strong>Plain markdown procedures:</strong> <code>harness/</code> (<code>plan.md</code>, <code>next.md</code>, <code>review.md</code>) holds harness-agnostic guides for any CLI-capable agent.</li>
+          </ul>
+        </section>
+
+        <section class="doc-section" id="lifecycle" aria-labelledby="h-lifecycle">
+          <h2 id="h-lifecycle">Raw CLI Lifecycle</h2>
+          <p class="prose">You can also drive Shogen directly from any terminal, script, or custom orchestrator without the plugin:</p>
+          <pre class="code"><code># 1. Print the schema, dry-run validate a plan, then apply
+shogen plan format
+shogen plan import /tmp/feature-plan.md
+shogen plan import --apply /tmp/feature-plan.md
+
+# 2. Inspect ready waves and graph-independent peers for parallel fan-out
+shogen status
+shogen ready
+shogen show T-1 --independent
+
+# 3. Start an agent session from a scoped context slice
+shogen prompt T-1
+shogen claim T-1 --as claude-code-sonnet
+shogen note T-1 --kind assumption "Kept existing retry window; changing it alters API contract"
+
+# 4. Park missed tasks, follow-ups, or findings without derailing the active plan
+shogen backlog add "Fix stale cache key in auth refresh" --from T-1 --type fix
+
+# 5. Commit on your task branch, run declared verify commands at HEAD, then finish with a handoff
+git add -A &amp;&amp; git commit -m "T-1: ..."
+shogen verify T-1
+shogen done T-1 --handoff - &lt; handoff.md
+
+# 6. Review plan-wide outcomes, approve, or export a portable snapshot
+shogen plan report PLAN-1
+shogen approve PLAN-1
+shogen export PLAN-1 --to docs/plan-1.md</code></pre>
+          <p class="prose"><em>In the <code>sgn</code> workflow above, implementers commit their handoff on the task branch and stop so <code>sgn review</code> runs cold before <code>sgn merge</code> lands the branch and runs <code>shogen done</code>.</em></p>
+        </section>
+
+        <section class="doc-section" id="cli-reference" aria-labelledby="h-cli-reference">
+          <h2 id="h-cli-reference">CLI Reference</h2>
+          <p class="prose">Every command accepts <code>--json</code> (stdout) and <code>--project &lt;NAME&gt;</code>. Bare <code>shogen</code> prints a short usage summary; <code>shogen &lt;command&gt; --help</code> is the canonical flag reference.</p>
+
+          <h3>Setup &amp; Store</h3>
+          <div class="table-wrap">
+            <table class="ref-table ref-table-wide">
+              <thead>
+                <tr>
+                  <th scope="col">Command</th>
+                  <th scope="col">Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>shogen init [NAME]</code></td>
+                  <td>Create project and attach current git repo (or folder outside git)</td>
+                </tr>
+                <tr>
+                  <td><code>shogen project create &lt;NAME&gt;</code></td>
+                  <td>Create project without attaching a path</td>
+                </tr>
+                <tr>
+                  <td><code>shogen project add-repo [PATH] [--as LABEL]</code></td>
+                  <td>Attach git repo (resolved to main repo root)</td>
+                </tr>
+                <tr>
+                  <td><code>shogen project add-dir &lt;PATH&gt;</code></td>
+                  <td>Attach non-git directory</td>
+                </tr>
+                <tr>
+                  <td><code>shogen project list</code></td>
+                  <td>List projects</td>
+                </tr>
+                <tr>
+                  <td><code>shogen project show [NAME]</code></td>
+                  <td>Show project metadata, paths, and resolution source</td>
+                </tr>
+                <tr>
+                  <td><code>shogen backup</code></td>
+                  <td>Copy <code>store.db</code> to <code>backups/</code>, keeping newest <code>backup_retention</code> copies</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Plans &amp; Snapshots</h3>
+          <div class="table-wrap">
+            <table class="ref-table ref-table-wide">
+              <thead>
+                <tr>
+                  <th scope="col">Command</th>
+                  <th scope="col">Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>shogen plan format</code></td>
+                  <td>Print full plan schema, allowed keys, defaults, and example</td>
+                </tr>
+                <tr>
+                  <td><code>shogen plan import &lt;FILE&gt; [--apply]</code></td>
+                  <td>Validate plan and print wave preflight/diff; <code>--apply</code> writes</td>
+                </tr>
+                <tr>
+                  <td><code>shogen plan list</code></td>
+                  <td>List plans with progress</td>
+                </tr>
+                <tr>
+                  <td><code>shogen plan show &lt;PLAN-n&gt;</code></td>
+                  <td>Show header, version, progress, waves, and items</td>
+                </tr>
+                <tr>
+                  <td><code>shogen plan export &lt;PLAN-n&gt;</code></td>
+                  <td>Print round-trippable plan Markdown to stdout</td>
+                </tr>
+                <tr>
+                  <td><code>shogen plan report &lt;PLAN-n&gt;</code></td>
+                  <td>Print one-page approval report (outcomes, overrides, findings, gaps)</td>
+                </tr>
+                <tr>
+                  <td><code>shogen export &lt;ID|PLAN-n&gt; --to &lt;PATH&gt;</code></td>
+                  <td>Write item or plan Markdown snapshot to <code>&lt;PATH&gt;</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Inspection &amp; Dispatch</h3>
+          <div class="table-wrap">
+            <table class="ref-table ref-table-wide">
+              <thead>
+                <tr>
+                  <th scope="col">Command</th>
+                  <th scope="col">Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>shogen status</code></td>
+                  <td>Derived columns, operator blockers, in-progress work, next task</td>
+                </tr>
+                <tr>
+                  <td><code>shogen next</code></td>
+                  <td>Pick next ready plan task and explain why</td>
+                </tr>
+                <tr>
+                  <td><code>shogen ready [--plan PLAN-n]</code></td>
+                  <td>List ready items in <code>next</code> order</td>
+                </tr>
+                <tr>
+                  <td><code>shogen list [--state S] [--plan P] [--track T] [--type K] [--model M]</code></td>
+                  <td>Filter items across the project</td>
+                </tr>
+                <tr>
+                  <td><code>shogen show &lt;ID&gt; [--raw | --independent]</code></td>
+                  <td>Context slice (upstream handoffs, notes, readiness), raw record, or independent peers</td>
+                </tr>
+                <tr>
+                  <td><code>shogen prompt &lt;ID&gt;</code></td>
+                  <td>Context slice plus execution protocol</td>
+                </tr>
+                <tr>
+                  <td><code>shogen backlog [--type TEXT]</code></td>
+                  <td>List open standalone backlog items</td>
+                </tr>
+                <tr>
+                  <td><code>shogen backlog add &lt;TITLE&gt; [OPTIONS]</code></td>
+                  <td>Park standalone task (<code>--from</code>, <code>--type</code>, <code>--summary</code>, <code>--spec</code>, <code>--criteria</code>, <code>--depends</code>, <code>--model</code>, <code>--checks</code>, <code>--kind</code>)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Execution &amp; Memory</h3>
+          <div class="table-wrap">
+            <table class="ref-table ref-table-wide">
+              <thead>
+                <tr>
+                  <th scope="col">Command</th>
+                  <th scope="col">Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>shogen claim &lt;ID&gt; [--as ACTOR]</code></td>
+                  <td>Claim a ready item</td>
+                </tr>
+                <tr>
+                  <td><code>shogen note &lt;ID&gt; [--kind K] &lt;TEXT|-&gt;</code></td>
+                  <td>Attach <code>progress</code>, <code>finding</code>, <code>gap</code>, or <code>assumption</code> note</td>
+                </tr>
+                <tr>
+                  <td><code>shogen verify &lt;ID&gt;</code></td>
+                  <td>Run declared <code>verify</code> commands at <code>HEAD</code> and record pass/fail evidence</td>
+                </tr>
+                <tr>
+                  <td><code>shogen done &lt;ID&gt; --handoff &lt;TEXT|-&gt;</code></td>
+                  <td>Mark done with handoff (<code>--handoff-file</code>; refuses dirty tree unless <code>--allow-dirty --reason</code>)</td>
+                </tr>
+                <tr>
+                  <td><code>shogen release &lt;ID&gt; --handoff &lt;TEXT|-&gt;</code></td>
+                  <td>Release in-progress item back to <code>open</code> with partial handoff</td>
+                </tr>
+                <tr>
+                  <td><code>shogen edit &lt;ID&gt; [FLAGS]</code></td>
+                  <td>Edit standalone items (plan items change via plan re-import)</td>
+                </tr>
+                <tr>
+                  <td><code>shogen cancel &lt;ID&gt;... [--reason TEXT]</code></td>
+                  <td>Cancel item(s) (<code>--reason</code> required once started or in an active plan)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Operator Overrides</h3>
+          <p class="prose">Refused when a session identifies itself with <code>--as</code> or <code>SHOGEN_SESSION</code> as a non-operator (the default actor is <code>operator</code>):</p>
+          <div class="table-wrap">
+            <table class="ref-table ref-table-wide">
+              <thead>
+                <tr>
+                  <th scope="col">Command</th>
+                  <th scope="col">Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>shogen approve &lt;PLAN-n&gt;</code></td>
+                  <td>Approve plan once every item is accepted</td>
+                </tr>
+                <tr>
+                  <td><code>shogen reopen &lt;ID&gt; --reason &lt;TEXT|-&gt;</code></td>
+                  <td>Return done item to <code>open</code>; reason surfaces first to next session</td>
+                </tr>
+                <tr>
+                  <td><code>shogen close &lt;ID&gt; --reason &lt;TEXT|-&gt;</code></td>
+                  <td>Mark done when work happened elsewhere (waives remaining checks)</td>
+                </tr>
+                <tr>
+                  <td><code>shogen waive &lt;ID&gt; (--check NAME | --dep ID) --reason &lt;TEXT|-&gt;</code></td>
+                  <td>Waive a check or proceed without an upstream</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="doc-section" id="data-model" aria-labelledby="h-data-model">
+          <h2 id="h-data-model">Data Model</h2>
+          <ul class="doc-list">
+            <li><strong>IDs:</strong> Project-scoped <code>T-&lt;n&gt;</code> (task), <code>OP-&lt;n&gt;</code> (operator-only), <code>PLAN-&lt;n&gt;</code> (plan).</li>
+            <li><strong>Relationships:</strong> <code>depends</code> links bare item IDs (<code>T-3</code>, <code>OP-1</code>) and rejects self-edges and cycles; <code>from</code> records provenance on backlog items without affecting readiness.</li>
+            <li><strong>Model classes (<code>model</code>):</strong> <code>lightweight</code> &middot; <code>standard</code> &middot; <code>advanced</code> &middot; <code>frontier</code></li>
+            <li><strong>Note kinds (<code>note --kind</code>):</strong> <code>progress</code> (default) &middot; <code>finding</code> &middot; <code>gap</code> &middot; <code>assumption</code></li>
+            <li><strong>Risk (<code>risk</code>):</strong> <code>normal</code> (default) &middot; <code>high</code> (requires <code>risk_reason</code>)</li>
+          </ul>
+
+          <h3>Derived Board Columns</h3>
+          <p class="prose">Computed on read from current state. Open items outside any plan live in <strong>Backlog</strong>; cancelled items are hidden by default.</p>
+          <div class="table-wrap">
+            <table class="ref-table ref-table-wide">
+              <thead>
+                <tr>
+                  <th scope="col">JSON Column</th>
+                  <th scope="col">Label</th>
+                  <th scope="col">Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="col-nowrap"><code>awaiting_upstream</code></td>
+                  <td class="col-nowrap"><code>Upcoming</code></td>
+                  <td>Open plan item waiting on upstream acceptance</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>ready</code></td>
+                  <td class="col-nowrap"><code>Ready</code></td>
+                  <td>Open plan item with all preconditions met</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>in_progress</code></td>
+                  <td class="col-nowrap"><code>In progress</code></td>
+                  <td>Claimed</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>blocked</code></td>
+                  <td class="col-nowrap"><code>Blocked</code></td>
+                  <td>Open plan item with a broken precondition (e.g. cancelled upstream)</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>awaiting_checks</code></td>
+                  <td class="col-nowrap"><code>Checking</code></td>
+                  <td>Done; at least one check pending, none failed</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>check_failed</code></td>
+                  <td class="col-nowrap"><code>Check failed</code></td>
+                  <td>Done; at least one check failed</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>accepted</code></td>
+                  <td class="col-nowrap"><code>Accepted</code></td>
+                  <td>Done; every check passed or waived</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h3>Checks</h3>
+          <div class="table-wrap">
+            <table class="ref-table ref-table-wide">
+              <thead>
+                <tr>
+                  <th scope="col">Check</th>
+                  <th scope="col">Scope</th>
+                  <th scope="col">Pass Condition</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="col-nowrap"><code>commit</code></td>
+                  <td>Item (repo default)</td>
+                  <td>Done record references a valid commit</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>merged</code></td>
+                  <td>Item</td>
+                  <td>Done commit is reachable from <code>merge_target</code> (default <code>main</code>)</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>verify</code></td>
+                  <td>Item (auto-added when <code>verify:</code> is declared)</td>
+                  <td>Every declared command's latest <code>shogen verify</code> run at the <code>done</code> HEAD on a clean tree exited <code>0</code> (10m per-command timeout)</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>operator</code></td>
+                  <td>Plan (default <code>[operator]</code>)</td>
+                  <td>Operator ran <code>shogen approve &lt;PLAN-n&gt;</code> after all items reached <code>accepted</code></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="doc-section" id="plan-format" aria-labelledby="h-plan-format">
+          <h2 id="h-plan-format">Plan Format</h2>
+          <p class="prose">One Markdown file with YAML metadata blocks. Run <code>shogen plan format</code> for the complete key reference.</p>
+          <pre class="code"><code># Export: write a plan back to Markdown
+
+```yaml
+id: PLAN-1
+track: core
+merge_target: main
+item_checks: [commit, merged]
+```
+
+## Goal
+
+Export any stored plan as Markdown that re-imports without diffs.
+
+## Constraints
+
+- Never write outside `SHOGEN_HOME` unless `--to` is passed.
+
+### T-1: Serialize plan header and items
+
+```yaml
+id: T-1
+summary: "Print a plan as round-trippable Markdown"
+model: standard
+risk: high
+risk_reason: "Lossy export silently drops fields on re-import"
+verify: ["cargo test plan_export"]
+```
+
+Implement `shogen plan export &lt;PLAN-n&gt;`. Preserve specs and acceptance criteria verbatim.
+
+#### Acceptance criteria
+
+- Exporting and re-importing produces zero diff changes.
+- Default-valued keys are omitted.
+
+### T-2: Add snapshot file export
+
+```yaml
+id: T-2
+summary: "Write item or plan snapshots via shogen export --to"
+model: lightweight
+depends: [T-1]
+```
+
+Implement `shogen export &lt;id|PLAN-n&gt; --to &lt;path&gt;`.</code></pre>
+          <p class="prose"><strong>Revisions:</strong> Export with <code>shogen plan export PLAN-1</code>, keep existing IDs, add <code>base: &lt;version&gt;</code> to the plan header, use <code>new-&lt;n&gt;</code> for added items, and preview the diff with <code>shogen plan import &lt;file&gt;</code> before passing <code>--apply</code>.</p>
+        </section>
+
+        <section class="doc-section" id="storage" aria-labelledby="h-storage">
+          <h2 id="h-storage">Storage &amp; Configuration</h2>
+          <p class="prose">All state lives under <code>~/.shogen</code> (mode <code>0700</code>, overridable via <code>SHOGEN_HOME</code>):</p>
+          <pre class="code"><code>~/.shogen/
+  store.db        # Single local SQLite database (WAL mode)
+  backups/        # Snapshots created by `shogen backup`
+  config.toml     # Optional hand-edited config (shogen never writes it)</code></pre>
+
+          <p class="prose">Optional <code>~/.shogen/config.toml</code>:</p>
+          <pre class="code"><code>default_project = "my-app"
+backup_retention = 10</code></pre>
+
+          <div class="table-wrap">
+            <table class="ref-table ref-table-wide">
+              <thead>
+                <tr>
+                  <th scope="col">Env Variable</th>
+                  <th scope="col">Effect</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="col-nowrap"><code>SHOGEN_HOME</code></td>
+                  <td>Override store directory (default: <code>~/.shogen</code>)</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>SHOGEN_PROJECT</code></td>
+                  <td>Override active project</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>SHOGEN_SESSION</code></td>
+                  <td>Default <code>--as</code> actor identity (fallback: <code>operator</code>)</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>COLUMNS</code></td>
+                  <td>Text listing width (default: <code>80</code>)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p class="prose"><strong>Project resolution:</strong> <code>--project</code> &rarr; <code>SHOGEN_PROJECT</code> &rarr; registered repo or directory containing <code>cwd</code> (longest match; Git worktrees resolve through their main repo) &rarr; <code>default_project</code> in <code>config.toml</code>.</p>
+          <p class="prose"><strong>Sandboxed agents:</strong> Shogen reads and writes only inside <code>~/.shogen</code> (<code>store.db</code>, <code>-wal</code>, <code>-shm</code>, and <code>backups/</code>), never the rest of <code>$HOME</code>—see <a href="#sandbox">Sandbox access</a>.</p>
+        </section>
+
+        <section class="doc-section" id="machine-contract" aria-labelledby="h-machine-contract">
+          <h2 id="h-machine-contract">Machine Contract</h2>
+          <ul class="doc-list">
+            <li>Text and <code>--json</code> render from the same typed result.</li>
+            <li>Times are RFC 3339 UTC with milliseconds in storage and JSON; relative (<code>3h ago</code>) in text.</li>
+            <li>Under <code>--json</code>, errors write to <strong>stdout</strong> (text errors go to stderr) with stable codes:</li>
+          </ul>
+          <pre class="code"><code>{
+  "error": {
+    "code": "not_ready",
+    "message": "T-2 is not ready: T-1 not done (open)",
+    "details": {
+      "id": "T-2",
+      "reasons": ["T-1 not done (open)"]
+    }
+  }
+}</code></pre>
+
+          <div class="table-wrap">
+            <table class="ref-table ref-table-wide">
+              <thead>
+                <tr>
+                  <th scope="col">Exit Code</th>
+                  <th scope="col">Category</th>
+                  <th scope="col">Meaning</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="col-nowrap"><code>0</code></td>
+                  <td class="col-nowrap">Ok</td>
+                  <td>Command succeeded</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>1</code></td>
+                  <td class="col-nowrap">Internal</td>
+                  <td>I/O error, database failure, or unexpected error</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>2</code></td>
+                  <td class="col-nowrap">Usage</td>
+                  <td>Invalid CLI arguments or malformed reference</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>3</code></td>
+                  <td class="col-nowrap">Not found</td>
+                  <td>Project, plan, or item does not exist</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>4</code></td>
+                  <td class="col-nowrap">Refused</td>
+                  <td>Valid request refused by state or role (not ready, already claimed, dirty worktree, operator-only)</td>
+                </tr>
+                <tr>
+                  <td class="col-nowrap"><code>5</code></td>
+                  <td class="col-nowrap">Validation</td>
+                  <td>Failed validation (plan errors, dependency cycle, failed <code>verify</code> commands)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="doc-section" id="guarantees" aria-labelledby="h-guarantees">
+          <h2 id="h-guarantees">Guarantees</h2>
+          <ul class="doc-list">
+            <li><strong>Zero repo writes.</strong> Nothing writes to your working tree unless you explicitly run <code>shogen export --to &lt;path&gt;</code>.</li>
+            <li><strong>Read-only Git.</strong> Only <code>git rev-parse</code>, <code>status --porcelain</code>, <code>diff</code>, and <code>log</code>. No hooks, commits, or branch mutations.</li>
+            <li><strong>No network, no daemon.</strong> Single Rust binary with bundled SQLite. Zero sockets, zero background processes.</li>
+            <li><strong>No shell execution.</strong> <code>git</code> and <code>shogen verify</code> execute directly via argv lists—never through a shell string.</li>
+          </ul>
+          <p class="note">Released under the <a href="https://github.com/sthunter/shogen/blob/main/LICENSE">MIT License</a>.</p>
+        </section>
+      </main>
+    </div>
+
+    <footer class="colophon">
+      <span>shogen.sh &middot; MIT license</span>
+      <div class="colophon-links">
+        <a href="../">Overview</a>
+        <a href="https://github.com/sthunter/shogen">GitHub</a>
+        <a href="https://github.com/sthunter/shogen.sh">Site source</a>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
