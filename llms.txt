@@ -1,0 +1,32 @@
+# Shogen
+
+> Execution memory and a dependency graph for AI coding agents.
+
+Shogen is a local-first Rust CLI backed by a single SQLite database (`~/.shogen/store.db`) with zero repo clutter and no network connections. It tracks dependency-ordered plans, standalone backlog items, checks (`commit`, `merged`, clean-tree `verify`, `operator`), structured handoffs, and typed notes (`progress`, `finding`, `gap`, `assumption`) across sessions, models, and harnesses (Claude Code, Antigravity, Codex, OpenCode, or custom scripts).
+
+## Quick Setup
+
+- Install CLI (requires Rust 1.85+): `cargo install shogen`
+- Attach a repository or directory (writes zero files into the repo): `shogen init`
+- Grant sandboxed agents read/write access only to `~/.shogen` (never `$HOME`): `claude --add-dir ~/.shogen`, `agy --add-dir ~/.shogen`, or `codex --add-dir ~/.shogen` (or override via `SHOGEN_HOME`)
+- Optional harness plugin (user scope):
+  - Claude Code: `/plugin install shogen --marketplace sthunter/shogen`
+  - Agent Skills harnesses (Codex, OpenCode, Cursor, Antigravity skills): `npx skills add sthunter/shogen -g`
+  - Antigravity full bundle: `git clone https://github.com/sthunter/shogen.git && agy plugin install ./shogen/plugins/shogen`
+- Global instruction hook (`~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.config/opencode/AGENTS.md`):
+  > Run `shogen status` first. If it reports no shogen project for this directory, ignore shogen.
+
+## Authoring and Running Plans
+
+- Print plan schema, keys, and example: `shogen plan format`
+- Dry-run validate a plan with wave preflight and diff: `shogen plan import <file>`
+- Apply and activate a plan: `shogen plan import --apply <file>`
+- Day-to-day plugin triggers: `sgn draft`, `sgn start [T-<n>]`, `sgn dispatch`, `sgn review [T-<n>]`, `sgn merge [T-<n>]`, `sgn refine`
+- Machine contract: every command accepts `--json` (results and structured errors write to `stdout`) with semantic exit codes `0` (Ok), `1` (Internal), `2` (Usage), `3` (Not found), `4` (Refused), `5` (Validation).
+
+## Links
+
+- [Homepage](https://shogen.sh/): Overview, core capabilities, quick start, and guarantees
+- [Documentation](https://shogen.sh/docs/): Full setup, plan authoring, harness plugin guide, raw CLI lifecycle, CLI reference, data model, plan format, storage/config, and machine contract
+- [GitHub Repository](https://github.com/sthunter/shogen): Rust source code, harness plugin (`plugins/shogen/`), and MIT license
+- [README](https://github.com/sthunter/shogen/blob/main/README.md): Canonical Markdown reference in the repository
