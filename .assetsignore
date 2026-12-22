@@ -1,0 +1,9 @@
+.git
+.gitignore
+.DS_Store
+.cloudflare
+AGENTS.md
+CLAUDE.md
+README.md
+LICENSE
+cloudflare.config.ts

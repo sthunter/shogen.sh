@@ -18,3 +18,6 @@ Thumbs.db
 # Dependencies and logs
 node_modules/
 *.log
+
+# Cloudflare build output
+.cloudflare/
