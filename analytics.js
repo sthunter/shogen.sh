@@ -1,25 +1,34 @@
-// Cookieless first-party analytics beacons to /_e.
+// Cookieless first-party analytics beacons to https://seanhunter.dev/_e.
 // Progressive enhancement only: the page works without this script.
-// Active on shogen.sh, or locally with ?beacon=1 (?beacon=0 to disable).
+// Active on shogen.sh / www.shogen.sh, or on localhost with ?beacon (?beacon=0 to disable).
 (() => {
   if (navigator.globalPrivacyControl || navigator.doNotTrack === "1") return;
 
-  const ENDPOINT = "/_e";
   const host = location.hostname;
+  const isProd = host === "shogen.sh" || host === "www.shogen.sh";
+  const isLocal = host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+
   const enabled =
-    host === "shogen.sh" ||
-    (() => {
-      try {
-        const flag = new URLSearchParams(location.search).get("beacon");
-        if (flag === "1") sessionStorage.setItem("beacon", "1");
-        else if (flag === "0") sessionStorage.removeItem("beacon");
-        return sessionStorage.getItem("beacon") === "1";
-      } catch {
-        return false;
-      }
-    })();
+    isProd ||
+    (isLocal &&
+      (() => {
+        try {
+          const params = new URLSearchParams(location.search);
+          if (params.has("beacon")) {
+            if (params.get("beacon") === "0") sessionStorage.removeItem("beacon");
+            else sessionStorage.setItem("beacon", "1");
+          }
+          return sessionStorage.getItem("beacon") === "1";
+        } catch {
+          return false;
+        }
+      })());
 
   if (!enabled) return;
+
+  const ENDPOINT = isProd
+    ? "https://seanhunter.dev/_e"
+    : "https://seanhunter.dev/_e?site=shogen.sh";
 
   const makePv = () =>
     (typeof crypto !== "undefined" && crypto.randomUUID
@@ -27,6 +36,7 @@
       : Math.random().toString(36).slice(2) + Date.now().toString(36)
     ).slice(0, 12);
 
+  // Send JSON as plain text (no Content-Type: application/json) to avoid CORS preflight.
   const send = (payload) => {
     try {
       const body = JSON.stringify(payload);
@@ -94,8 +104,24 @@
     });
   };
 
-  const trackOutbound = (target) => {
+  const trackInteraction = (target) => {
     if (!(target instanceof Element)) return;
+
+    const actionEl = target.closest("[data-action]");
+    if (actionEl) {
+      const tg = (actionEl.getAttribute("data-action") || "").trim().slice(0, 200);
+      if (tg) {
+        const payload = { t: "action", p: location.pathname, tg };
+        const lb = (actionEl.getAttribute("data-action-label") || actionEl.textContent || "")
+          .replace(/[↗→]/g, "")
+          .trim()
+          .slice(0, 120);
+        if (lb) payload.lb = lb;
+        send(payload);
+        return;
+      }
+    }
+
     const link = target.closest("a[href]");
     if (!link) return;
     try {
@@ -137,8 +163,8 @@
 
   addEventListener("pagehide", flushLeave);
   addEventListener("scroll", measureScroll, { passive: true });
-  document.addEventListener("click", (e) => trackOutbound(e.target));
+  document.addEventListener("click", (e) => trackInteraction(e.target));
   document.addEventListener("auxclick", (e) => {
-    if (e.button === 1) trackOutbound(e.target);
+    if (e.button === 1) trackInteraction(e.target);
   });
 })();

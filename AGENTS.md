@@ -18,7 +18,7 @@ The product is in early development. **Do not claim features that are not shippe
 
 ## Hosting
 
-- `shogen.sh` is the only domain for now: the site at `/`, the installer at `/install.sh`, and cookieless first-party analytics beacons at `/_e` (routed via Cloudflare Workers).
+- `shogen.sh` is the only domain for now: the site at `/`, the installer at `/install.sh`, and cookieless first-party analytics beacons posted to `https://seanhunter.dev/_e` (our Cloudflare Worker, routed by `Origin`).
 - Always use `https://` in documented URLs and commands. HTTPS is enforced at the host.
 - Static hosting only. No server code in this repo.
 
@@ -44,7 +44,7 @@ This site is built with **raw HTML, JavaScript, and CSS** only.
 - No npm dependencies required to run or deploy the site
 - The page must work with JavaScript disabled
 - Vanilla JS is fine as progressive enhancement: content and layout never depend on it, and each script is small, dependency-free, and does one job (e.g. `theme.js`)
-- No third-party analytics, trackers, cookies, CDN scripts, external fonts or third-party requests (cookieless first-party beacons to `/_e` via `analytics.js` are allowed)
+- No third-party analytics, trackers, cookies, CDN scripts, external fonts or third-party requests (cookieless first-party beacons to `https://seanhunter.dev/_e` via `analytics.js` are allowed)
 - Respect `prefers-color-scheme` and `prefers-reduced-motion`
 - Use modern, widely supported browser features (ES modules, CSS variables, grid/flexbox)
 - Files should open directly in a browser or be served by any static file server
