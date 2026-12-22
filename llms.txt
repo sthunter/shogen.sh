@@ -1,12 +1,14 @@
 # Shogen
 
-> Execution memory and a dependency graph for AI coding agents.
+> Run big coding plans across many AI agents without losing the thread.
 
-Shogen is a local-first Rust CLI backed by a single SQLite database (`~/.shogen/store.db`) with zero repo clutter and no network connections. It tracks dependency-ordered plans, standalone backlog items, checks (`commit`, `merged`, clean-tree `verify`, `operator`), structured handoffs, and typed notes (`progress`, `finding`, `gap`, `assumption`) across sessions, models, and harnesses (Claude Code, Antigravity, Codex, OpenCode, or custom scripts).
+Shogen is a local CLI that keeps the plan outside any one agent's context. It tracks which tasks are ready, briefs each agent, and records what was done, why, and whether it passed. Use it when work spans several tasks, sessions, or agents.
+
+It is one Rust binary backed by a single SQLite database (`~/.shogen/store.db`) with zero repo clutter and no network connections. It tracks dependency-ordered plans, standalone backlog items, checks (`commit`, `merged`, clean-tree `verify`, `operator`), structured handoffs, and typed notes (`progress`, `finding`, `gap`, `assumption`) across sessions, models, and harnesses (Claude Code, Antigravity, Codex, OpenCode, or custom scripts).
 
 ## Quick Setup
 
-- Install CLI (requires Rust 1.85+): `cargo install shogen`
+- Install CLI (requires Rust 1.89+): `cargo install shogen`
 - Attach a repository or directory (writes zero files into the repo): `shogen init`
 - Grant sandboxed agents read/write access only to `~/.shogen` (never `$HOME`): `claude --add-dir ~/.shogen`, `agy --add-dir ~/.shogen`, or `codex --add-dir ~/.shogen` (or override via `SHOGEN_HOME`)
 - Optional harness plugin (user scope):

@@ -6,22 +6,22 @@
   <meta name="color-scheme" content="dark light">
   <meta name="theme-color" content="#0c0e11" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
-  <title>Shogen — Execution memory and a dependency graph for AI coding agents</title>
-  <meta name="description" content="Execution memory and a dependency graph for AI coding agents. Local-first Rust CLI backed by one SQLite store in ~/.shogen/store.db with zero repo clutter.">
+  <title>Shogen — Run big coding plans across many AI agents without losing the thread</title>
+  <meta name="description" content="A local CLI that keeps the plan outside any one agent's context. Shogen tracks which tasks are ready, briefs each agent, and records what was done, why, and whether it passed.">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Shogen">
-  <meta property="og:title" content="Shogen — Execution memory and a dependency graph for AI coding agents">
-  <meta property="og:description" content="Execution memory and a dependency graph for AI coding agents. Local-first Rust CLI backed by one SQLite store in ~/.shogen/store.db with zero repo clutter.">
+  <meta property="og:title" content="Shogen — Run big coding plans across many AI agents without losing the thread">
+  <meta property="og:description" content="A local CLI that keeps the plan outside any one agent's context. Shogen tracks which tasks are ready, briefs each agent, and records what was done, why, and whether it passed.">
   <meta property="og:url" content="https://shogen.sh/">
   <meta property="og:image" content="https://shogen.sh/og.png">
   <meta property="og:image:width" content="1280">
   <meta property="og:image:height" content="640">
-  <meta property="og:image:alt" content="Shogen — Execution memory and a dependency graph for AI coding agents, showing shogen status output and cargo install shogen.">
+  <meta property="og:image:alt" content="Shogen — Run big coding plans across many AI agents without losing the thread, showing shogen status output and cargo install shogen.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Shogen — Execution memory and a dependency graph for AI coding agents">
-  <meta name="twitter:description" content="Execution memory and a dependency graph for AI coding agents. Local-first Rust CLI backed by one SQLite store in ~/.shogen/store.db with zero repo clutter.">
+  <meta name="twitter:title" content="Shogen — Run big coding plans across many AI agents without losing the thread">
+  <meta name="twitter:description" content="A local CLI that keeps the plan outside any one agent's context. Shogen tracks which tasks are ready, briefs each agent, and records what was done, why, and whether it passed.">
   <meta name="twitter:image" content="https://shogen.sh/og.png">
-  <meta name="twitter:image:alt" content="Shogen — Execution memory and a dependency graph for AI coding agents, showing shogen status output and cargo install shogen.">
+  <meta name="twitter:image:alt" content="Shogen — Run big coding plans across many AI agents without losing the thread, showing shogen status output and cargo install shogen.">
   <link rel="canonical" href="https://shogen.sh/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <script type="application/ld+json">
@@ -39,10 +39,10 @@
         "@id": "https://shogen.sh/#software",
         "name": "Shogen",
         "url": "https://shogen.sh/",
-        "description": "Execution memory and a dependency graph for AI coding agents. Local-first Rust CLI backed by one SQLite store in ~/.shogen/store.db with zero repo clutter.",
+        "description": "A local CLI that keeps the plan outside any one agent's context. Shogen tracks which tasks are ready, briefs each agent, and records what was done, why, and whether it passed.",
         "applicationCategory": "DeveloperApplication",
         "programmingLanguage": "Rust",
-        "softwareRequirements": "Rust 1.85+",
+        "softwareRequirements": "Rust 1.89+",
         "codeRepository": "https://github.com/sthunter/shogen",
         "license": "https://github.com/sthunter/shogen/blob/main/LICENSE",
         "image": "https://shogen.sh/og.png",
@@ -56,7 +56,7 @@
     ]
   }
   </script>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
   <script src="theme.js"></script>
   <script src="analytics.js" defer></script>
 </head>
@@ -77,9 +77,9 @@
       <section class="hero" aria-labelledby="title">
         <div class="hero-copy">
           <h1 class="prompt" id="title">shogen</h1>
-          <p class="lead">Execution memory and a dependency graph for AI coding agents.</p>
-          <p class="prose">Single-turn agent tasks work. Multi-session, parallel, and reviewed runs break down: git remembers <em>what</em> changed, not <em>why</em>—so downstream waves build on stale assumptions, reviewers flag deliberate trade-offs as bugs, and work that surfaces mid-plan derails the run or vanishes into scratch files.</p>
-          <p class="prose">Shogen keeps all of it in one local SQLite store (<code>~/.shogen/store.db</code>), exportable to plain Markdown on demand. The dependency graph tells you <em>when</em> a task can start; handoffs, checks, and typed notes tell the next session—and any reviewer—whether its assumptions still hold.</p>
+          <p class="lead">Run big coding plans across many AI agents without losing the thread.</p>
+          <p class="prose">Coding agents are good at one task in one session. Give them a project that takes ten, and someone has to be the project manager: briefing each session, tracking what's finished, and checking whether "all tests pass" is true. Hand that job to a lead agent and its context fills up until details get lost.</p>
+          <p class="prose">Shogen is a local CLI that keeps the plan outside any one agent's context. It tracks which tasks are ready, briefs each agent, and records what was done, why, and whether it passed.</p>
 
           <div class="hero-install">
             <div class="cmd-inline" aria-label="Install command">
@@ -124,22 +124,30 @@
 
         <ul class="pillar-grid">
           <li>
-            <h3>Agent-first UX</h3>
-            <p>Every command renders text and <code>--json</code> from the same typed result. Under <code>--json</code>, results and structured errors (<code>code</code>, <code>message</code>, <code>details</code>) write to <code>stdout</code> alongside semantic exit codes (<code>0</code>–<code>5</code>) and <code>stdin</code> pipes (<code>-</code>). Plan imports dry-run by default with wave preflight and diffs before <code>--apply</code>.</p>
+            <h3>Keep your lead agent focused</h3>
+            <p>It hands out task IDs, not walls of context. Workers pull their own brief from Shogen and write their results back.</p>
           </li>
           <li>
-            <h3>Dependency-ordered waves</h3>
-            <p>Plans form a cycle-checked graph that derives readiness, wave boundaries, and graph-independent task sets (<code>--independent</code>) on read. Downstream tasks stay gated until every upstream task is accepted—all declared checks (<code>commit</code>, <code>merged</code>, clean-tree <code>verify</code> runs) passed or waived—then unlock automatically.</p>
+            <h3>Step away during long runs</h3>
+            <p>Approve a multi-stage run once, and your lead agent can build, review, and merge its way through the plan. It stops for failed checks, blocking review findings, merge conflicts, or any checkpoint you've reserved for yourself.</p>
           </li>
           <li>
-            <h3>Durable context across sessions</h3>
-            <p>Fresh sessions start from a scoped context slice (<code>shogen prompt &lt;id&gt;</code>) instead of replaying chat history. Because state lives in a local CLI, plans move across Claude Code, Antigravity, Codex, OpenCode, or custom scripts—while a flat backlog parks follow-ups with provenance (<code>--from</code>).</p>
+            <h3>Check the work, not the claim</h3>
+            <p>Shogen runs each task's test commands and records the result against the commit. A fresh agent can review the code without the worker's chat history. Dependent tasks stay locked until the declared checks pass or you waive them.</p>
           </li>
           <li>
-            <h3>Evidence, not narrative</h3>
-            <p>Acting as a relay layer underneath your harness or orchestrator (<code>sgn dispatch</code>), Shogen coordinates parallel workers across Git worktrees while returning deterministic evidence—verification runs, mandatory handoffs, and typed notes (<code>assumption</code>, <code>finding</code>, <code>gap</code>)—for downstream waves and cold reviewers (<code>sgn review</code>).</p>
+            <h3>Start fresh without starting over</h3>
+            <p>If a session dies or you switch tools, the next one picks up the plan. Build in Claude Code, review in Codex, finish in Antigravity.</p>
           </li>
         </ul>
+
+        <h3 class="subhead">Run it from your coding agent</h3>
+        <p class="prose">With the <a href="#quickstart">plugin installed</a>, type these inside Claude Code, Codex, or another supported harness. They're prompts for your agent, not shell commands.</p>
+        <pre class="code"><code>sgn draft       # turn a goal into a plan
+sgn dispatch    # run ready tasks in parallel, each reviewed by a fresh agent
+sgn merge T-5   # land a reviewed task yourself (approved long runs do this for you)</code></pre>
+        <p class="prose">Prefer one session at a time? <code>sgn start</code> works through the same plan task by task. See the <a href="docs/#plugin">full workflow</a>.</p>
+        <p class="prose">One Rust binary and one SQLite file. No server, no account, and no tracking files in your repo.</p>
       </section>
 
       <section class="section" id="quickstart" aria-labelledby="quickstart-title">
@@ -154,7 +162,7 @@
         <ol class="steps">
           <li>
             <h3>Install and attach a repository</h3>
-            <p>Requires Rust 1.85+ (<code>edition = "2024"</code>). Ensure <code>~/.cargo/bin</code> is on your <code>PATH</code>, then attach any Git repo or directory with zero files written into it:</p>
+            <p>Requires Rust 1.89+ (<code>edition = "2024"</code>). Ensure <code>~/.cargo/bin</code> is on your <code>PATH</code>, then attach any Git repo or directory with zero files written into it:</p>
             <pre class="code"><code>cargo install shogen
 shogen --version
 
@@ -211,7 +219,7 @@ sgn start              # or: sgn start T-5 / sgn dispatch
 # 4. Run a cold, read-only review (optionally in another harness or model)
 sgn review T-5
 
-# 5. Merge the reviewed branch onto target with --no-ff and mark T-5 done
+# 5. Merge the reviewed branch onto target with --no-ff and finish T-5
 sgn merge T-5
 
 # 6. Tidy standalone backlog items into one short pull-forward / cancel list
@@ -248,7 +256,7 @@ sgn refine</code></pre>
           </li>
         </ul>
 
-        <p class="note">Built for multi-session, multi-wave, or parallel coding runs. For a five-minute single-session edit, use your harness's built-in checklist. For team sprint boards, use an issue tracker. Explore the <a href="docs/">full documentation</a> for the CLI reference, plan format, data model, and machine contract.</p>
+        <p class="note"><strong>Use it when</strong> work spans several tasks, sessions, or agents. It adds a few steps per task, so for a quick edit, your agent's built-in checklist is enough. Explore the <a href="docs/">full documentation</a> for the CLI reference, plan format, data model, and machine contract.</p>
       </section>
     </main>
 

@@ -642,6 +642,14 @@ strong {
   font-size: var(--text-sm);
 }
 
+/* Subhead: a slim heading partway through a section. */
+.subhead {
+  margin: var(--space-6) 0 var(--space-2);
+  color: var(--fg-strong);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
 /* Quick start: numbered steps on the homepage. */
 .steps {
   margin: 0;
